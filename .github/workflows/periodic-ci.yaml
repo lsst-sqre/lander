@@ -41,12 +41,10 @@ jobs:
           node-version-file: .nvmrc
 
       - name: NPM install
-        run: |
-          npm install -g gulp-cli
-          npm install
+        run: npm ci
 
       - name: Build assets
-        run: gulp assets
+        run: ./node_modules/.bin/gulp assets
 
       - name: Run tests in tox
         uses: lsst-sqre/run-tox@e6a58bead3e6e08ec59381fc12c2287a0a8733fb # v1.4.6
@@ -83,14 +81,12 @@ jobs:
           node-version-file: .nvmrc
 
       - name: NPM install
-        run: |
-          npm install -g gulp-cli
-          npm install
+        run: npm ci
 
       - name: Build assets
-        run: gulp assets
+        run: ./node_modules/.bin/gulp assets
 
-      - name: Build and publish
+      - name: Build the distribution
         uses: lsst-sqre/build-and-publish-to-pypi@84b883860d44e6dc9f5b855fa34a6738b033b659 # v2.1.2
         with:
           python-version: ${{ env.PYTHON_VERSION }}
