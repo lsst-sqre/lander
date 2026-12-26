@@ -5,6 +5,15 @@ updates:
     schedule:
       interval: "weekly"
 
+  # The 1.0 maintenance branch has its own copy of the workflows. Dependabot
+  # reads this file from the default branch only, so the entry for 1.0 lives
+  # here.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "1.0"
+    schedule:
+      interval: "weekly"
+
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
