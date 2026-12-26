@@ -183,9 +183,16 @@ Release workflow
 1. If squared_ was modified, create a squared_ release first.
 2. Update ``package.json`` with the released version of squared_.
    Using tagged npm releases is preferred to GitHub branches to make builds of releases repeatable.
-3. Create a signed tag: ``git tag -s 0.1.0 -m "v0.1.0"``. Use the `PEP 440`_ schema.
-4. Push the tag: ``git push --tags``. This will automatically create a Lander release on PyPI.
+3. Publish a GitHub release whose tag is the version, following the `PEP 440`_ schema (for example, ``1.2.2``).
+   The tag has no ``v`` prefix.
+   Releases of the 1.x series are made from the ``1.0`` branch.
+4. The CI workflow runs for the release.
+   Its "Test packaging" job builds the assets and the distribution, and its "Upload release to PyPI" job then waits for a reviewer to approve the deployment to the ``pypi`` environment.
+   Approve it from the workflow run's page to upload the release to PyPI.
 5. Merge the development branch as necessary.
+
+Version tags cannot be moved or deleted once they are pushed, and the tag and assets of a published GitHub release cannot be changed (its title and notes can).
+If a release is tagged in error, fix the problem and release the next version.
 
 License
 =======
