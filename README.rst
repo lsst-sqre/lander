@@ -110,12 +110,12 @@ Reach out to `#square-docs-support <https://rubin-obs.slack.com/messages/C07QK9N
 Development workflow
 ====================
 
-You need both Python 3.5+ and `node.js`_ to develop Lander.
+You need uv_, Python 3.11 or later, and `node.js`_ to develop Lander.
 
 Initial set up
 --------------
 
-Clone and install dependencies (use a Python virtual environment of your choice)::
+Clone the repository, build the web assets and install the dependencies::
 
    git clone https://github.com/lsst-sqre/lander
    cd lander
@@ -124,12 +124,89 @@ Clone and install dependencies (use a Python virtual environment of your choice)
    gulp assets
    make init
 
+``make init`` runs ``uv sync``, which creates a virtual environment in ``.venv`` and installs Lander there with its development dependencies, tox and pre-commit, all at the versions pinned in ``uv.lock``.
+It then installs the pre-commit hooks.
+Prefix a command with ``uv run`` to run it in that environment.
+
 Run Python tests and linting
 ----------------------------
 
-We use pytest for unit testing and style checks::
+tox runs the tests, the linters and the type checker.
+Run it through uv::
 
-   tox
+   uv run --only-group=tox tox run -e py,lint,typing
+
+This is the command that GitHub Actions runs.
+tox and tox-uv come from the ``tox`` dependency group in ``uv.lock``, and every tox environment installs its dependencies from ``uv.lock`` (with ``uv sync --locked``), so a local run uses the same versions as CI.
+uv picks the Python version; to test on another one, set ``UV_PYTHON``, for example ``UV_PYTHON=3.11 uv run --only-group=tox tox run -e py``.
+
+The tox environments are:
+
+``py``
+    Run the tests with pytest.
+``coverage-report``
+    Combine and report the coverage data from the test runs.
+``lint``
+    Run the pre-commit hooks on all files.
+``typing``
+    Run mypy.
+``demo``
+    Build a demo landing page in ``_build/article-demo``.
+``packaging``
+    Build the sdist and wheel as a release does, and check them (see `Build and check the package`_).
+
+Dependencies
+------------
+
+Lander's runtime dependencies are the ``dependencies`` of the ``[project]`` table in ``pyproject.toml``.
+Everything else is in the dependency groups of the same file:
+
+``test`` and ``coverage``
+    pytest, coverage and the other packages that the tests need.
+``typing``
+    mypy and type stubs, on top of ``test``.
+``lint``
+    pre-commit and uv.
+    The uv version pinned here is the one that the GitHub Actions workflows install.
+``tox``
+    tox and tox-uv.
+``build``
+    The tools that build the sdist and wheel.
+    This list must be the same as ``requires`` in the ``[build-system]`` table.
+``packaging``
+    check-wheel-contents and twine, which check the built sdist and wheel.
+``dev``
+    ``test``, ``typing`` and scriv: what ``make init`` installs for day-to-day development.
+
+``uv.lock`` pins every package in these groups, and what they depend on, to a version and a hash.
+After you change a dependency in ``pyproject.toml``, run ``uv lock`` and commit ``uv.lock`` with the change; CI fails if the two do not match.
+
+To update the pins, run ``make update-deps``, which runs ``uv lock --upgrade`` and updates the pre-commit hooks, and commit the result.
+``make update`` does the same and then runs ``make init``.
+Dependabot also opens a weekly pull request that updates ``uv.lock``, with releases that are at least seven days old.
+The build tools and uv itself are pinned in ``uv.lock`` too, so they move with these updates and at no other time.
+The pre-commit hooks are pinned by ``.pre-commit-config.yaml``, not by ``uv.lock``.
+
+The "Periodic CI" workflow does not use the pins: it resolves the newest release of every dependency before it runs tox, and builds the package with the newest build tools, to show when a new release breaks Lander.
+
+Build and check the package
+---------------------------
+
+To build the sdist and wheel in ``dist`` and check them, build the web assets and run the ``packaging`` tox environment::
+
+   gulp assets
+   uv run --only-group=tox tox run -e packaging
+
+This is the build that the "Test packaging" job in GitHub Actions runs, and whose result a release uploads to PyPI:
+
+- The build accepts only the build tools that ``uv.lock`` pins through the ``build`` dependency group.
+  It fails if it needs a package that is not pinned there, or whose hash differs.
+  When you change ``requires`` in ``[build-system]``, make the same change in the ``build`` group and run ``uv lock``.
+- The files in the wheel are dated by the last commit (``SOURCE_DATE_EPOCH``), so building the same commit again with the same web assets gives a byte-identical wheel.
+  The sdist is not reproducible in this way.
+- check-wheel-contents checks the contents of the wheel, and ``twine check --strict`` checks that PyPI will accept the metadata and the README of the sdist and wheel.
+
+The web assets are not committed, so a wheel that is built without running ``gulp assets`` first lacks ``lander.bundle.js``.
 
 Build a development site
 ------------------------
@@ -179,8 +256,11 @@ Release workflow
 3. Publish a GitHub release whose tag is the version, following the `PEP 440`_ schema (for example, ``2.0.0`` or ``2.0.0a15``).
    The tag has no ``v`` prefix.
 4. The CI workflow runs for the release.
-   Its "Test packaging" job builds the assets and the distribution, and its "Upload release to PyPI" job then waits for a reviewer to approve the deployment to the ``pypi`` environment.
+   Its "Test packaging" job builds the assets and the distribution with the pinned build tools, stores the distribution and checks it (see `Build and check the package`_).
+   Its "Upload release to PyPI" job then waits for a reviewer to approve the deployment to the ``pypi`` environment.
    Approve it from the workflow run's page to upload the release to PyPI.
+   The upload job publishes the distribution that "Test packaging" stored; it does not build it again.
+   If the build or a package check fails, nothing is uploaded and the upload job does not ask for approval.
 5. Merge the development branch as necessary.
 
 Version tags cannot be moved or deleted once they are pushed, and the tag and assets of a published GitHub release cannot be changed (its title and notes can).
@@ -198,3 +278,4 @@ See `LICENSE <./LICENSE>`_ for details.
 .. _browsersync: https://browsersync.io
 .. _gulp: http://gulpjs.com
 .. _node.js: https://nodejs.org/en/
+.. _uv: https://docs.astral.sh/uv/
