@@ -32,18 +32,19 @@ jobs:
           fetch-depth: 0 # full history for setuptools_scm
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      # Every job installs the uv release that uv.lock pins (uv is in the
+      # "lint" dependency group), not the newest release. A new uv release
+      # reaches this workflow only through an update of uv.lock.
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: "3.13"
+          version-file: uv.lock
 
-      - name: Python install
-        run: |
-          python -m pip install --upgrade pip
-          pip install tox
-
+      # tox and tox-uv come from the "tox" dependency group in uv.lock, and
+      # tox-uv installs each tox environment from uv.lock as well. uv reads
+      # the Python version that tox runs on from .python-version.
       - name: Run lint and type checking
-        run: tox -e lint,typing
+        run: uv run --locked --only-group=tox tox run -e lint,typing
 
   test:
     runs-on: ubuntu-latest
@@ -58,11 +59,6 @@ jobs:
           fetch-depth: 0 # full history for setuptools_scm
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python-version }}
-
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         name: Use Node.js
         with:
@@ -75,11 +71,10 @@ jobs:
       - name: What pandoc
         run: which pandoc | true
 
-      - name: Python install
-        run: |
-          python -m pip install --upgrade pip
-          pip install .[dev]
-          pip install tox
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version-file: uv.lock
 
       - name: What pandoc
         run: which pandoc | true
@@ -94,8 +89,14 @@ jobs:
           sudo dpkg -i "${downloadUrl##*/}"
           pandoc --version
 
+      # tox runs on the Python version in .python-version. The environment
+      # name selects the interpreter of the matrix for the tests, which uv
+      # provides, and the environment is installed from uv.lock: lander, its
+      # dependencies and the dev extra.
       - name: Run tests
-        run: tox -e py
+        run: uv run --locked --only-group=tox tox run -e "py${MATRIX_PYTHON}"
+        env:
+          MATRIX_PYTHON: ${{ matrix.python-version }}
 
       - name: What pandoc
         run: which pandoc | true

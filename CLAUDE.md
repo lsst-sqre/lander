@@ -10,22 +10,28 @@ Build frontend assets:
 npm run build
 ```
 
+Install the development environment from `uv.lock`:
+
+```bash
+make init
+```
+
 Run tests:
 
 ```bash
-tox run -e py
+uv run --only-group=tox tox run -e py
 ```
 
 Run linting/formatting:
 
 ```bash
-tox run -e lint
+uv run --only-group=tox tox run -e lint
 ```
 
 Run type checking:
 
 ```bash
-tox run -e typing
+uv run --only-group=tox tox run -e typing
 ```
 
 Run end-to-end integration tests:
@@ -45,6 +51,7 @@ make test
 ## Development Notes
 
 - Python package managed with setuptools
+- Python dependencies are pinned in `uv.lock`; tox installs its environments from it (tox-uv)
 - Frontend assets built with Webpack and Gulp
 - Uses pytest for unit testing
 - Integration tests in bash scripts

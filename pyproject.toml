@@ -65,6 +65,27 @@ dev = [
 lander = "lander.main:main"
 lsstprojectmeta-deparagraph = "lander.lsstprojectmeta.pandoc.filters.deparagraph:main"
 
+[dependency-groups]
+# Development tools. uv.lock pins them, with the package's own dependencies
+# and its dev extra, and tox installs its environments from uv.lock (see
+# tox.ini). The test dependencies are in the dev extra above.
+tox = [
+    "tox",
+    "tox-uv",
+]
+lint = [
+    "pre-commit",
+    # The uv release that uv.lock pins here is also the one that the GitHub
+    # Actions workflow installs: setup-uv reads its version from uv.lock.
+    "uv",
+]
+typing = [
+    "mypy",
+]
+coverage = [
+    "coverage[toml]>=5.0.2",
+]
+
 [build-system]
 requires = [
     "setuptools>=61",

@@ -110,24 +110,68 @@ Reach out to `#square-docs-support <https://rubin-obs.slack.com/messages/C07QK9N
 Development workflow
 ====================
 
-You need both Python 3.5+ and `node.js`_ to develop Lander.
+You need uv_, `node.js`_ (the version in ``.nvmrc``) and Pandoc_ to develop Lander.
+uv provides the Python interpreters.
 
 Initial set up
 --------------
 
-Clone and install dependencies (use a Python virtual environment of your choice)::
+Clone the repository, build the web assets, and install Lander with its development dependencies::
 
    git clone https://github.com/lsst-sqre/lander
    cd lander
    npm install -g gulp-cli
    npm install
    gulp assets
-   pip install -e ".[dev]"
+   make init
+
+``make init`` runs ``uv sync``, which creates a virtual environment in ``.venv`` on the Python version in ``.python-version``.
+The environment has Lander as an editable install, its ``dev`` extra, and the ``tox``, ``lint`` and ``typing`` dependency groups, all at the versions that ``uv.lock`` pins.
+Run a command in the environment with ``uv run``, for example ``uv run lander -h``, or activate it with ``source .venv/bin/activate``.
+
+Dependencies
+------------
+
+``uv.lock`` pins the Python packages used for development and in GitHub Actions: Lander's dependencies, the ``dev`` extra (the test dependencies), and the dependency groups in ``pyproject.toml``:
+
+``tox``
+   tox and tox-uv, which run the test, lint and type checking environments.
+``lint``
+   pre-commit, and uv itself.
+   GitHub Actions installs the uv version that ``uv.lock`` pins through this group.
+``typing``
+   mypy.
+``coverage``
+   coverage, for the ``coverage-report`` tox environment.
+
+After changing a dependency in ``pyproject.toml``, run ``uv lock`` and commit ``uv.lock``.
+tox and GitHub Actions stop with an error if ``uv.lock`` does not match ``pyproject.toml``.
+
+To move the pins to newer releases, run ``make update-deps`` and open a pull request with the result.
+It runs ``uv lock --upgrade``, and ``pre-commit autoupdate`` for the hooks in ``.pre-commit-config.yaml``.
+``make update`` does the same and then reinstalls the development environment.
+Dependabot is configured from the ``main`` branch and has no entry there that updates ``uv.lock`` on the ``1.0`` branch, so on this branch the pins move only when someone runs ``make update-deps``.
+
+Three things are installed outside ``uv.lock``.
+pre-commit installs the tools for its hooks at the versions in ``.pre-commit-config.yaml``, the npm packages are pinned by ``package-lock.json``, and the build requirements (setuptools, setuptools_scm and wheel) are resolved when uv installs Lander into a development or tox environment.
 
 Run Python tests and linting
 ----------------------------
 
-We use pytest for unit testing and style checks::
+tox runs the tests, the linters and mypy.
+tox-uv installs each tox environment from ``uv.lock`` (it runs ``uv sync --locked``), and tox itself comes from the ``tox`` dependency group::
+
+   uv run --only-group=tox tox run -e py
+   uv run --only-group=tox tox run -e py3.10
+   uv run --only-group=tox tox run -e lint
+   uv run --only-group=tox tox run -e typing
+
+The ``py`` environment runs pytest on the Python version in ``.python-version``, and an environment such as ``py3.10`` runs it on that version (3.10 to 3.13 are supported).
+``lint`` runs pre-commit (Black, isort and Flake8) and ``typing`` runs mypy.
+These are the commands that GitHub Actions runs.
+The tests need the built assets (``gulp assets``) and Pandoc.
+
+To run the tests, the coverage report, the linters and mypy together::
 
    make pytest
 
@@ -136,6 +180,7 @@ You can also run end-to-end trials of landing page builds::
    make test
 
 These integration tests clone real LSST documents, compiles them with Docker, and builds landing pages to simulate continuous delivery workflows in production.
+They call the ``lander`` command, so activate the ``.venv`` environment first.
 Look for sites in ``_tests``.
 
 Build a development site
@@ -206,3 +251,5 @@ See `LICENSE <./LICENSE>`_ for details.
 .. _browsersync: https://browsersync.io
 .. _gulp: http://gulpjs.com
 .. _node.js: https://nodejs.org/en/
+.. _uv: https://docs.astral.sh/uv/
+.. _Pandoc: https://pandoc.org
