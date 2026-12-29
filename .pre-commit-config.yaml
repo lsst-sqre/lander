@@ -1,6 +1,9 @@
+# Each hook repository is pinned to a commit, because a tag can be moved.
+# The "frozen" comment names the tag of that commit. Dependabot and
+# "make update-deps" update the commit and the comment together.
 repos:
 - repo: https://github.com/pre-commit/pre-commit-hooks
-  rev: v4.4.0
+  rev: f71fa2c1f9cf5cb705f73dffe4b21f7c61470ba9  # frozen: v4.4.0
   hooks:
   - id: check-yaml
   - id: check-toml
@@ -8,30 +11,30 @@ repos:
   - id: trailing-whitespace
 
 - repo: https://github.com/Lucas-C/pre-commit-hooks-markup
-  rev: v1.0.1
+  rev: 501f3d60cee13c712492103343bc23efdc7b3d1f  # frozen: v1.0.1
   hooks:
   - id: rst-linter
     files: (README\.rst)|(CHANGELOG\.rst)
 
 - repo: https://github.com/PyCQA/isort
-  rev: 5.12.0
+  rev: e44834b7b294701f596c9118d6c370f86671a50d  # frozen: 5.12.0
   hooks:
   - id: isort
     args: [toml]
 
 - repo: https://github.com/psf/black
-  rev: 23.3.0
+  rev: bf7a16254ec96b084a6caf3d435ec18f0f245cc7  # frozen: 23.3.0
   hooks:
   - id: black
 
 - repo: https://github.com/asottile/blacken-docs
-  rev: 1.14.0
+  rev: 4b94add9bc83d772ae5e31a679a18609c1750513  # frozen: 1.14.0
   hooks:
   - id: blacken-docs
     additional_dependencies: [black==23.3.0]
     args: [-l, "79", -t, py37]
 
 - repo: https://github.com/pycqa/flake8
-  rev: 7.3.0
+  rev: c48217e1fc006c2dddd14df54e83b67da15de5cd  # frozen: 7.3.0
   hooks:
   - id: flake8
