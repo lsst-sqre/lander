@@ -12,15 +12,20 @@ Test data:
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
+from pathlib import Path
 from typing import Any, Dict, Optional
+from unittest.mock import patch
 
 import pytest
 
-from lander import ook
-from lander.config import _get_lsstdoc_configuration
+from lander import ltdclient, ook
+from lander.config import Configuration, _get_lsstdoc_configuration
+from lander.lander import Lander
 from lander.lsstprojectmeta.tex.lsstdoc import LsstLatexDoc
+from lander.metadata.highwire import HighwireMetadata
 
 RTN126_DIR = os.path.join(os.path.dirname(__file__), "data", "rtn-126")
 DMTN324_DIR = os.path.join(os.path.dirname(__file__), "data", "dmtn-324")
@@ -207,6 +212,66 @@ def test_lsstdoc_configuration_latex_fallback(
     config = _get_lsstdoc_configuration(str(tmp_path / "RTN-126.tex"))
     assert config["authors"] == [
         {"plain": "Pierre-François Léget", "html": "Pierre-François Léget"}
+    ]
+
+
+@pytest.mark.parametrize(
+    ("author_ids", "repeat_input", "expected"),
+    [
+        (
+            "- saundersc\n- legetp\n",
+            False,
+            ["Clare Saunders", "Pierre-François Léget"],
+        ),
+        ("- legetp\n", True, ["Pierre-François Léget"]),
+        ("- nosuchid\n", False, ["Pierre-François Léget"]),
+    ],
+)
+def test_jsonld_matches_citation_authors(
+    tmp_path: Path,
+    fake_ook_api: None,
+    monkeypatch: pytest.MonkeyPatch,
+    author_ids: str,
+    repeat_input: bool,
+    expected: list[str],
+) -> None:
+    """Use the same ordered list after resolution or a fallback to LaTeX."""
+    for name in ("RTN-126.tex", "authors.tex", "abstract.tex", "body.tex"):
+        (tmp_path / name).write_bytes((Path(RTN126_DIR) / name).read_bytes())
+    doc = tmp_path / "RTN-126.tex"
+    if repeat_input:
+        include = r"\input{authors}"
+        doc.write_text(
+            doc.read_text().replace(include, f"{include}\n{include}")
+        )
+    (tmp_path / "authors.yaml").write_text(author_ids)
+    _git_init_and_commit(tmp_path)
+    monkeypatch.setattr(
+        ltdclient,
+        "get_product",
+        lambda config: {
+            "published_url": "https://example.org",
+            "doc_repo": None,
+        },
+    )
+    with patch.object(
+        ook, "_resolve_author_ids", wraps=ook._resolve_author_ids
+    ) as resolve:
+        config = Configuration(
+            build_dir=str(tmp_path),
+            pdf_path=os.path.join(
+                os.path.dirname(__file__), "fixtures", "test.pdf"
+            ),
+            **_get_lsstdoc_configuration(str(doc)),
+        )
+        output = tmp_path / "metadata.jsonld"
+        Lander(config).write_metadata(str(output))
+    resolve.assert_called_once()
+    assert HighwireMetadata(config).authors == [
+        f'<meta name="citation_author" content="{name}">' for name in expected
+    ]
+    assert json.loads(output.read_text())["author"] == [
+        {"@type": "Person", "name": name} for name in expected
     ]
 
 
