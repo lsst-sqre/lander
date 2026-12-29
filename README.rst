@@ -158,6 +158,8 @@ It runs ``uv lock --upgrade``, and ``pre-commit autoupdate`` for the hooks in ``
 ``make update`` does the same and then reinstalls the development environment.
 Dependabot also proposes updates of ``uv.lock`` on this branch, in one weekly pull request, once a release is seven days old.
 It is configured in ``.github/dependabot.yml`` on the ``main`` branch, which holds the entries for the ``1.0`` branch.
+That update covers the dependencies named in ``pyproject.toml``, which include the build tools, the package check tools and uv.
+A package that is only in ``uv.lock`` moves with ``make update-deps`` or with a Dependabot security update, which does not wait seven days.
 
 Three things are installed outside ``uv.lock``.
 pre-commit installs the tools for its hooks at the versions in ``.pre-commit-config.yaml``, the npm packages are pinned by ``package-lock.json``, and the build requirements (setuptools, setuptools_scm and wheel) are resolved when uv installs Lander into a development or tox environment.
