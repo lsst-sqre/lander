@@ -69,11 +69,17 @@ tox = [
 build = [
     # The requirements of [build-system], repeated here so that uv.lock pins
     # them with hashes. The release build in GitHub Actions (the
-    # test-packaging job) accepts only the versions pinned here. Keep this
-    # list the same as build-system.requires.
+    # test-packaging job) and the packaging tox environment accept only the
+    # versions pinned here. Keep this list the same as build-system.requires.
     "setuptools>=61",
     "wheel",
     "setuptools_scm[toml]>=6.2",
+]
+packaging = [
+    # Checks on the built sdist and wheel (the packaging tox environment and
+    # the packaging jobs in GitHub Actions), pinned through uv.lock.
+    "check-wheel-contents",
+    "twine",
 ]
 dev = [
     {include-group = "test"},
