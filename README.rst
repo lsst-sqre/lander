@@ -124,8 +124,8 @@ Clone the repository, build the web assets and install the dependencies::
    gulp assets
    make init
 
-``make init`` runs ``uv sync``, which creates a virtual environment in ``.venv`` and installs Lander there with its development dependencies, tox and pre-commit, all at the versions pinned in ``uv.lock``.
-It then installs the pre-commit hooks.
+``make init`` runs ``uv sync``, which creates a virtual environment in ``.venv`` and installs Lander there with its development dependencies, tox and prek_, all at the versions pinned in ``uv.lock``.
+It then runs ``prek install``, so that prek runs the hooks in ``.pre-commit-config.yaml`` at each commit.
 Prefix a command with ``uv run`` to run it in that environment.
 
 Run Python tests and linting
@@ -147,7 +147,7 @@ The tox environments are:
 ``coverage-report``
     Combine and report the coverage data from the test runs.
 ``lint``
-    Run the pre-commit hooks on all files.
+    Run the hooks in ``.pre-commit-config.yaml`` on all files, with prek.
 ``typing``
     Run mypy.
 ``demo``
@@ -166,7 +166,7 @@ Everything else is in the dependency groups of the same file:
 ``typing``
     mypy and type stubs, on top of ``test``.
 ``lint``
-    pre-commit and uv.
+    prek, which runs the hooks in ``.pre-commit-config.yaml``, and uv.
     The uv version pinned here is the one that the GitHub Actions workflows install.
 ``tox``
     tox and tox-uv.
@@ -181,13 +181,13 @@ Everything else is in the dependency groups of the same file:
 ``uv.lock`` pins every package in these groups, and what they depend on, to a version and a hash.
 After you change a dependency in ``pyproject.toml``, run ``uv lock`` and commit ``uv.lock`` with the change; CI fails if the two do not match.
 
-To update the pins, run ``make update-deps``, which runs ``uv lock --upgrade`` and updates the pre-commit hooks, and commit the result.
+To update the pins, run ``make update-deps``, which runs ``uv lock --upgrade`` and updates the hooks with ``prek autoupdate``, and commit the result.
 ``make update`` does the same and then runs ``make init``.
 Dependabot also opens a weekly pull request that updates ``uv.lock``, with releases that are at least seven days old.
 That update covers the dependencies named in ``pyproject.toml``, which include the build tools, the package check tools and uv.
 A package that is only in ``uv.lock`` moves with ``make update-deps`` or with a Dependabot security update, which does not wait seven days.
 The build tools and uv itself are pinned in ``uv.lock`` too, so they move with these updates and at no other time.
-The pre-commit hooks are pinned by ``.pre-commit-config.yaml``, not by ``uv.lock``.
+The hooks that prek runs are pinned by ``.pre-commit-config.yaml``, not by ``uv.lock``.
 
 The "Periodic CI" workflow does not use the pins: it resolves the newest release of every dependency before it runs tox, and builds the package with the newest build tools, to show when a new release breaks Lander.
 
@@ -280,4 +280,5 @@ See `LICENSE <./LICENSE>`_ for details.
 .. _browsersync: https://browsersync.io
 .. _gulp: http://gulpjs.com
 .. _node.js: https://nodejs.org/en/
+.. _prek: https://github.com/j178/prek
 .. _uv: https://docs.astral.sh/uv/

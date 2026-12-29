@@ -57,7 +57,7 @@ typing = [
     {include-group = "test"},  # the tests are type checked too
 ]
 lint = [
-    "pre-commit",
+    "prek",
     # The uv release that uv.lock pins here is also the one that the GitHub
     # Actions workflows install: setup-uv reads its version from uv.lock.
     "uv",
