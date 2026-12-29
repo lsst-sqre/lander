@@ -1,6 +1,9 @@
+# Each hook repository is pinned to a commit, because a tag can be moved.
+# The "frozen" comment names the tag of that commit. Dependabot and
+# "make update-deps" update the commit and the comment together.
 repos:
 - repo: https://github.com/pre-commit/pre-commit-hooks
-  rev: v4.4.0
+  rev: f71fa2c1f9cf5cb705f73dffe4b21f7c61470ba9  # frozen: v4.4.0
   hooks:
   - id: check-yaml
   - id: check-toml
@@ -8,20 +11,20 @@ repos:
   - id: trailing-whitespace
 
 - repo: https://github.com/Lucas-C/pre-commit-hooks-markup
-  rev: v1.0.1
+  rev: 501f3d60cee13c712492103343bc23efdc7b3d1f  # frozen: v1.0.1
   hooks:
   - id: rst-linter
     files: (README\.rst)|(CHANGELOG\.rst)
 
 - repo: https://github.com/astral-sh/ruff-pre-commit
-  rev: v0.3.3
+  rev: c22645f6b45188216151a407c040a9eec1795ab0  # frozen: v0.3.3
   hooks:
     - id: ruff
       args: [--fix, --exit-non-zero-on-fix]
     - id: ruff-format
 
 - repo: https://github.com/adamchainz/blacken-docs
-  rev: 1.16.0
+  rev: 960ead214cd1184149d366c6d27ca6c369ce46b6  # frozen: 1.16.0
   hooks:
     - id: blacken-docs
       additional_dependencies: [black==24.3.0]

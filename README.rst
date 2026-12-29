@@ -199,7 +199,11 @@ That update covers the dependencies named in ``pyproject.toml``, which include t
 It changes a requirement in ``pyproject.toml`` only when the requirement does not allow the new release.
 A package that is only in ``uv.lock`` moves with ``make update-deps`` or with a Dependabot security update, which does not wait seven days.
 The build tools and uv itself are pinned in ``uv.lock`` too, so they move with these updates and at no other time.
+
 The hooks that prek runs are pinned by ``.pre-commit-config.yaml``, not by ``uv.lock``.
+Each hook repository is pinned to a commit, with the tag of that commit in a comment (``rev: <commit>  # frozen: <tag>``).
+``make update-deps`` keeps that form, because it runs ``prek autoupdate`` with ``--freeze``; a plain ``prek autoupdate`` replaces the commits with tags.
+A pinned hook still installs its tool from PyPI or npm, so the pin protects against a moved tag in the hook repository only.
 
 The "Periodic CI" workflow does not use the pins: it resolves the newest release of every dependency before it runs tox, and builds the package with the newest build tools, to show when a new release breaks Lander.
 
