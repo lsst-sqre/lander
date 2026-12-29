@@ -51,7 +51,6 @@ dynamic = ["version", "readme"]
 dev = [
     "pytest",
     "pytest-cov",
-    "pre-commit",
     "types-setuptools",
     "types-requests",
 ]
@@ -74,7 +73,8 @@ tox = [
     "tox-uv",
 ]
 lint = [
-    "pre-commit",
+    # prek runs the hooks in .pre-commit-config.yaml.
+    "prek",
     # The uv release that uv.lock pins here is also the one that the GitHub
     # Actions workflow installs: setup-uv reads its version from uv.lock.
     "uv",

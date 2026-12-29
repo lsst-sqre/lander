@@ -3,7 +3,7 @@
 help:
 	@echo "Make command reference"
 	@echo "  make init ........ (initialize for development)"
-	@echo "  make update-deps . (update uv.lock and the pre-commit hooks)"
+	@echo "  make update-deps . (update uv.lock and the hooks that prek runs)"
 	@echo "  make update ...... (update dependencies and reinstall)"
 	@echo "  make test ........ (run all unit and integration tests)"
 	@echo "  make pytest ...... (run pytest unit tests)"
@@ -15,7 +15,7 @@ init:
 
 update-deps:
 	uv lock --upgrade
-	uv run --only-group=lint pre-commit autoupdate
+	uv run --only-group=lint prek autoupdate
 
 update: update-deps init
 
