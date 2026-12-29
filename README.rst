@@ -181,8 +181,19 @@ Everything else is in the dependency groups of the same file:
 ``uv.lock`` pins every package in these groups, and what they depend on, to a version and a hash.
 After you change a dependency in ``pyproject.toml``, run ``uv lock`` and commit ``uv.lock`` with the change; CI fails if the two do not match.
 
-To update the pins, run ``make update-deps``, which runs ``uv lock --upgrade`` and updates the hooks with ``prek autoupdate``, and commit the result.
+To update the pins, run ``make update-deps`` and commit the result.
+It moves every package in ``uv.lock``, and every hook in ``.pre-commit-config.yaml``, to the newest release that is at least seven days old.
 ``make update`` does the same and then runs ``make init``.
+
+The seven-day wait is the same as the Dependabot cooldown, and two things follow from it:
+
+- A package whose locked release is less than seven days old moves back to an older release when ``make update-deps`` runs.
+  This can undo a security update that Dependabot has just made.
+  To take a newer release of one package, run ``uv lock --upgrade-package <name>`` after ``make update-deps``.
+- A package that Rubin publishes does not need the wait.
+  Add its name to ``UV_COOLDOWN_EXEMPT`` in the ``Makefile``, and ``make update-deps`` takes a new release of it right away.
+  The list is empty, because ``uv.lock`` holds no such package at present.
+
 Dependabot also opens a pull request each month that updates ``uv.lock``, with releases that are at least seven days old.
 That update covers the dependencies named in ``pyproject.toml``, which include the build tools, the package check tools and uv.
 It changes a requirement in ``pyproject.toml`` only when the requirement does not allow the new release.
