@@ -34,6 +34,12 @@ Run type checking:
 uv run --only-group=tox tox run -e typing
 ```
 
+Build the sdist and wheel and check them, as the release build in CI does (build the assets with `gulp assets --env=deploy` first):
+
+```bash
+uv run --only-group=tox tox run -e packaging
+```
+
 Run end-to-end integration tests:
 
 ```bash

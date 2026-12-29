@@ -143,6 +143,11 @@ Dependencies
    mypy.
 ``coverage``
    coverage, for the ``coverage-report`` tox environment.
+``build``
+   The requirements of ``[build-system]`` in ``pyproject.toml`` (setuptools, setuptools_scm and wheel), repeated so that ``uv.lock`` pins them for the release build.
+   See `Build and check the package`_.
+``packaging``
+   check-wheel-contents and twine, which check the built sdist and wheel.
 
 After changing a dependency in ``pyproject.toml``, run ``uv lock`` and commit ``uv.lock``.
 tox and GitHub Actions stop with an error if ``uv.lock`` does not match ``pyproject.toml``.
@@ -154,6 +159,7 @@ Dependabot is configured from the ``main`` branch and has no entry there that up
 
 Three things are installed outside ``uv.lock``.
 pre-commit installs the tools for its hooks at the versions in ``.pre-commit-config.yaml``, the npm packages are pinned by ``package-lock.json``, and the build requirements (setuptools, setuptools_scm and wheel) are resolved when uv installs Lander into a development or tox environment.
+The build of the package for a release is different: it uses the pinned build requirements.
 
 Run Python tests and linting
 ----------------------------
@@ -182,6 +188,29 @@ You can also run end-to-end trials of landing page builds::
 These integration tests clone real LSST documents, compiles them with Docker, and builds landing pages to simulate continuous delivery workflows in production.
 They call the ``lander`` command, so activate the ``.venv`` environment first.
 Look for sites in ``_tests``.
+
+Build and check the package
+---------------------------
+
+To build the sdist and wheel and check them, build the assets as they are released and run the ``packaging`` tox environment::
+
+   gulp assets --env=deploy
+   uv run --only-group=tox tox run -e packaging
+
+It runs the build and the checks of the "Test packaging" job in GitHub Actions, which builds the distribution that a release uploads to PyPI:
+
+- The build accepts only the build tools that ``uv.lock`` pins, with their hashes, through the ``build`` dependency group.
+  It fails if it needs a package that is not pinned there.
+  If you change ``requires`` under ``[build-system]`` in ``pyproject.toml``, make the same change in the ``build`` group and run ``uv lock``.
+  The pins move with the rest of ``uv.lock``, through ``make update-deps``.
+  Lander requires ``setuptools<81`` at run time and ``uv.lock`` holds one version of each package, so that is also the setuptools that builds the package.
+- check-wheel-contents checks the files in the wheel, and ``twine check --strict`` checks that PyPI accepts the metadata and can render the README and change log.
+  The job runs them after it has stored the distribution, and a failed check fails the job.
+- ``SOURCE_DATE_EPOCH`` is the time of the last commit, so two builds of one commit with the same assets give the same wheel.
+  Compare them with ``shasum -a 256 dist/*.whl``.
+  The sdist differs from one build to the next.
+
+The job also confirms that the wheel has the assets that gulp builds.
 
 Build a development site
 ------------------------
@@ -232,7 +261,10 @@ Release workflow
    The tag has no ``v`` prefix.
    Releases of the 1.x series are made from the ``1.0`` branch.
 4. The CI workflow runs for the release.
-   Its "Test packaging" job builds the assets and the distribution, and its "Upload release to PyPI" job then waits for a reviewer to approve the deployment to the ``pypi`` environment.
+   Its "Test packaging" job builds the assets and the distribution, with the build tools that ``uv.lock`` pins, and then checks the distribution (see `Build and check the package`_).
+   If the build or a check fails, nothing is uploaded.
+   The same job runs for every pull request, so such a failure normally shows up before a release.
+   Its "Upload release to PyPI" job then waits for a reviewer to approve the deployment to the ``pypi`` environment.
    Approve it from the workflow run's page to upload the release to PyPI.
 5. Merge the development branch as necessary.
 
