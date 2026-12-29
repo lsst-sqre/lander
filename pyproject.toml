@@ -66,6 +66,15 @@ tox = [
     "tox",
     "tox-uv",
 ]
+build = [
+    # The requirements of [build-system], repeated here so that uv.lock pins
+    # them with hashes. The release build in GitHub Actions (the
+    # test-packaging job) accepts only the versions pinned here. Keep this
+    # list the same as build-system.requires.
+    "setuptools>=61",
+    "wheel",
+    "setuptools_scm[toml]>=6.2",
+]
 dev = [
     {include-group = "test"},
     {include-group = "typing"},
@@ -88,6 +97,8 @@ lander = "lander.cli:app"
 lander-deparagraph = "lander.ext.parser.pandoc.filters.deparagraph:main"
 
 [build-system]
+# Keep in sync with the "build" dependency group, which pins these
+# requirements in uv.lock for the release build.
 requires = [
     "setuptools>=61",
     "wheel",

@@ -133,7 +133,9 @@ jobs:
   # so a packaging problem shows up on the pull request. On a release, the
   # artifact stored here is what the pypi job uploads: the release is not
   # built a second time. The build runs npm packages and the project's build
-  # backend, so this job holds only a read-only token.
+  # backend, so this job holds only a read-only token, and it restores no
+  # caches, so the distribution is always built from freshly downloaded
+  # packages.
   test-packaging:
 
     name: Test packaging
@@ -147,6 +149,11 @@ jobs:
           fetch-depth: 0 # full history for setuptools_scm
           persist-credentials: false
 
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
       - name: Set up node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -158,11 +165,27 @@ jobs:
       - name: Build assets
         run: ./node_modules/.bin/gulp assets
 
-      - name: Build the distribution
-        uses: lsst-sqre/build-and-publish-to-pypi@84b883860d44e6dc9f5b855fa34a6738b033b659 # v2.1.2
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          enable-cache: false
+          version-file: uv.lock
           python-version: ${{ env.PYTHON_VERSION }}
-          upload: false
+
+      # The build tools (setuptools, setuptools_scm, wheel and what they
+      # depend on) are pinned with hashes in uv.lock through the "build"
+      # dependency group. This step writes those pins to a constraints file,
+      # and the build below fails if it needs a package that is not pinned
+      # there or whose hash differs.
+      - name: Write the build constraints
+        run: >
+          uv export --locked --only-group=build --format=requirements-txt
+          --output-file="${RUNNER_TEMP}/build-constraints.txt"
+
+      - name: Build the distribution
+        run: >
+          uv build --no-sources --require-hashes
+          --build-constraints="${RUNNER_TEMP}/build-constraints.txt"
 
       # The pypi job waits for approval of the pypi environment, so the
       # artifact has to outlive that wait.
