@@ -46,3 +46,31 @@ updates:
       uv:
         patterns:
           - "*"
+
+  # The "pre-commit" ecosystem updates the hooks in .pre-commit-config.yaml,
+  # which prek runs. It updates the "rev" of each hook repository and the
+  # versions in "additional_dependencies", which "prek autoupdate" leaves
+  # alone.
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    groups:
+      pre-commit:
+        patterns:
+          - "*"
+
+  # The same for .pre-commit-config.yaml on the 1.0 maintenance branch.
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    target-branch: "1.0"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    groups:
+      pre-commit:
+        patterns:
+          - "*"

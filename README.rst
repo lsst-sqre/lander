@@ -204,6 +204,12 @@ The hooks that prek runs are pinned by ``.pre-commit-config.yaml``, not by ``uv.
 Each hook repository is pinned to a commit, with the tag of that commit in a comment (``rev: <commit>  # frozen: <tag>``).
 ``make update-deps`` keeps that form, because it runs ``prek autoupdate`` with ``--freeze``; a plain ``prek autoupdate`` replaces the commits with tags.
 A pinned hook still installs its tool from PyPI or npm, so the pin protects against a moved tag in the hook repository only.
+Dependabot also opens a pull request each month that updates the hooks, with releases that are at least seven days old.
+It updates the commit and the tag comment of each hook repository together, and the versions in a hook's ``additional_dependencies``, which ``prek autoupdate`` does not change.
+
+Dependabot's version updates cover ``uv.lock``, the hooks and the actions that the workflows use.
+They do not cover the npm packages in ``package-lock.json``.
+The updates for the ``1.0`` branch are also configured in ``.github/dependabot.yml`` on ``main``, because Dependabot reads that file from the default branch only.
 
 The "Periodic CI" workflow does not use the pins: it resolves the newest release of every dependency before it runs tox, and builds the package with the newest build tools, to show when a new release breaks Lander.
 
