@@ -14,13 +14,18 @@ updates:
     schedule:
       interval: "weekly"
 
-  # Updates the pins in uv.lock, which cover the development, tox, build and
-  # packaging dependencies, in one pull request. A release is only proposed
-  # once it is seven days old.
+  # The "uv" ecosystem updates pyproject.toml and uv.lock together, in one
+  # pull request each month. A release is only proposed once it is seven days
+  # old. These updates cover the dependencies that pyproject.toml names, which
+  # include the build tools, the packaging checks and uv. A package that is
+  # only in uv.lock changes with a security update or with
+  # "make update-deps". A requirement in pyproject.toml changes only when it
+  # does not allow the new release ("increase-if-necessary").
   - package-ecosystem: "uv"
     directory: "/"
+    versioning-strategy: "increase-if-necessary"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     cooldown:
       default-days: 7
     groups:
@@ -28,12 +33,13 @@ updates:
         patterns:
           - "*"
 
-  # The same for uv.lock on the 1.0 maintenance branch.
+  # The same for pyproject.toml and uv.lock on the 1.0 maintenance branch.
   - package-ecosystem: "uv"
     directory: "/"
     target-branch: "1.0"
+    versioning-strategy: "increase-if-necessary"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     cooldown:
       default-days: 7
     groups:

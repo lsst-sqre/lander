@@ -183,8 +183,9 @@ After you change a dependency in ``pyproject.toml``, run ``uv lock`` and commit 
 
 To update the pins, run ``make update-deps``, which runs ``uv lock --upgrade`` and updates the hooks with ``prek autoupdate``, and commit the result.
 ``make update`` does the same and then runs ``make init``.
-Dependabot also opens a weekly pull request that updates ``uv.lock``, with releases that are at least seven days old.
+Dependabot also opens a pull request each month that updates ``uv.lock``, with releases that are at least seven days old.
 That update covers the dependencies named in ``pyproject.toml``, which include the build tools, the package check tools and uv.
+It changes a requirement in ``pyproject.toml`` only when the requirement does not allow the new release.
 A package that is only in ``uv.lock`` moves with ``make update-deps`` or with a Dependabot security update, which does not wait seven days.
 The build tools and uv itself are pinned in ``uv.lock`` too, so they move with these updates and at no other time.
 The hooks that prek runs are pinned by ``.pre-commit-config.yaml``, not by ``uv.lock``.
