@@ -97,6 +97,12 @@ build = [
     "wheel",
     "setuptools_scm[toml]>=3.4",
 ]
+packaging = [
+    # Checks on the built sdist and wheel (the test-packaging job in GitHub
+    # Actions and the packaging tox environment), pinned through uv.lock.
+    "check-wheel-contents",
+    "twine",
+]
 
 [build-system]
 # Keep in sync with the "build" dependency group, which pins these

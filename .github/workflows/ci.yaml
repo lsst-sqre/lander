@@ -101,14 +101,14 @@ jobs:
       - name: What pandoc
         run: which pandoc | true
 
-  # Builds the front-end assets, then the sdist and wheel, and stores the
-  # distribution as an artifact. This runs on every CI run, not just releases,
-  # so a packaging problem shows up on the pull request. On a release, the
-  # artifact stored here is what the pypi job uploads: the release is not
-  # built a second time. The build runs npm packages and the project's build
-  # backend, so this job holds only a read-only token, and it restores no
-  # caches, so the distribution is always built from freshly downloaded
-  # packages.
+  # Builds the front-end assets, then the sdist and wheel, stores the
+  # distribution as an artifact and checks it. This runs on every CI run, not
+  # just releases, so a packaging problem shows up on the pull request. On a
+  # release, the artifact stored here is what the pypi job uploads: the
+  # release is not built a second time. The build runs npm packages and the
+  # project's build backend, so this job holds only a read-only token, and it
+  # restores no caches, so the distribution is always built from freshly
+  # downloaded packages.
   test-packaging:
     name: Test packaging
     runs-on: ubuntu-latest
@@ -156,6 +156,23 @@ jobs:
           uv build --no-sources --require-hashes \
             --build-constraints="${RUNNER_TEMP}/build-constraints.txt"
 
+      # The web assets are built by gulp rather than committed, so confirm
+      # that they are in the wheel a release publishes.
+      - name: Check that the wheel includes the web assets
+        run: |
+          unzip -Z1 dist/*.whl > "${RUNNER_TEMP}/wheel-files.txt"
+          for asset in \
+            assets/app.bundle.js \
+            assets/app.css \
+            assets/lsst_underline_logo.svg \
+            templates/icons.svg
+          do
+            if ! grep -qx "lander/${asset}" "${RUNNER_TEMP}/wheel-files.txt"; then
+              echo "::error::lander/${asset} is missing from the wheel"
+              exit 1
+            fi
+          done
+
       # The pypi job waits for approval of the pypi environment, so the
       # artifact has to outlive that wait.
       - name: Store the distribution
@@ -165,6 +182,16 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 30
+
+      # The remaining checks run tools that the build does not need, so they
+      # come after the distribution is stored and cannot change the files
+      # that get published. A failed check still fails this job, which the
+      # pypi job needs. The tools are pinned through uv.lock.
+      - name: Check the contents of the wheel
+        run: uv run --locked --only-group=packaging check-wheel-contents dist/*.whl
+
+      - name: Check the package metadata and README
+        run: uv run --locked --only-group=packaging twine check --strict dist/*
 
   # Uploads the distribution built by the test-packaging job. This job checks
   # out nothing and runs no project code: it only downloads the artifact and
