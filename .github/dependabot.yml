@@ -14,7 +14,16 @@ updates:
     schedule:
       interval: "weekly"
 
-  - package-ecosystem: "pip"
+  # Updates the pins in uv.lock, which cover the development, tox, build and
+  # packaging dependencies, in one pull request. A release is only proposed
+  # once it is seven days old.
+  - package-ecosystem: "uv"
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      uv:
+        patterns:
+          - "*"
