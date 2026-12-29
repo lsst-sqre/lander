@@ -27,3 +27,16 @@ updates:
       uv:
         patterns:
           - "*"
+
+  # The same for uv.lock on the 1.0 maintenance branch.
+  - package-ecosystem: "uv"
+    directory: "/"
+    target-branch: "1.0"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      uv:
+        patterns:
+          - "*"
