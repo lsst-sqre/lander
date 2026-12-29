@@ -753,6 +753,7 @@ class LsstLatexDoc(object):
         ci_url=None,
         readme_url=None,
         license_id=None,
+        author_names=None,
     ):
         """Create a JSON-LD representation of this LSST LaTeX document.
 
@@ -775,12 +776,18 @@ class LsstLatexDoc(object):
         license_id : `str`, optional
             License identifier, if known. The identifier should be from the
             listing at https://spdx.org/licenses/. Example: ``CC-BY-4.0``.
+        author_names : `list` of `str`, optional
+            Plain author names in publication order. Defaults to the names
+            parsed from the LaTeX source.
 
         Returns
         -------
         jsonld : `dict`
             JSON-LD-formatted dictionary.
         """
+        if author_names is None:
+            author_names = self.plain_authors
+
         jsonld = {
             "@context": [
                 "https://raw.githubusercontent.com/codemeta/codemeta/2.0-rc/"
@@ -794,7 +801,7 @@ class LsstLatexDoc(object):
             "description": self.plain_abstract,
             "author": [
                 {"@type": "Person", "name": author_name}
-                for author_name in self.plain_authors
+                for author_name in author_names
             ],
             # This is a datetime.datetime; not a string. If writing to a file,
             # Need to convert this to a ISO 8601 string.

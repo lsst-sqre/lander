@@ -87,12 +87,20 @@ class Lander:
 
         # Build a JSON-LD dataset for the report+source repository.
         product_data = ltdclient.get_product(self._config)
+        # The page configuration already resolved authors.yaml or fell back
+        # to the LaTeX source. Reuse that list in the same order.
+        authors = self._config.authors
         metadata = self._config.lsstdoc.build_jsonld(
             url=product_data["published_url"],
             code_url=product_data["doc_repo"],
             ci_url=self._config.ci_url,
             readme_url=None,
             license_id=None,
+            author_names=(
+                [author.plain for author in authors]
+                if authors is not None
+                else None
+            ),
         )
 
         json_text = encode_jsonld(
