@@ -106,7 +106,9 @@ jobs:
   # so a packaging problem shows up on the pull request. On a release, the
   # artifact stored here is what the pypi job uploads: the release is not
   # built a second time. The build runs npm packages and the project's build
-  # backend, so this job holds only a read-only token.
+  # backend, so this job holds only a read-only token, and it restores no
+  # caches, so the distribution is always built from freshly downloaded
+  # packages.
   test-packaging:
     name: Test packaging
     runs-on: ubuntu-latest
@@ -133,10 +135,26 @@ jobs:
       - name: Build assets
         run: ./node_modules/.bin/gulp assets --env=deploy
 
-      - name: Build the distribution
-        uses: lsst-sqre/build-and-publish-to-pypi@9918fc2efa968fb7682bf4b60b6484929e411be6 # v3.0.5
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          upload: false
+          enable-cache: false
+          version-file: uv.lock
+
+      # The build tools (setuptools, setuptools_scm, wheel and what they
+      # depend on) are pinned with hashes in uv.lock through the "build"
+      # dependency group. This step writes those pins to a constraints file,
+      # and the build below fails if it needs a package that is not pinned
+      # there or whose hash differs.
+      - name: Write the build constraints
+        run: >
+          uv export --locked --only-group=build --format=requirements-txt
+          --output-file="${RUNNER_TEMP}/build-constraints.txt"
+
+      - name: Build the distribution
+        run: |
+          uv build --no-sources --require-hashes \
+            --build-constraints="${RUNNER_TEMP}/build-constraints.txt"
 
       # The pypi job waits for approval of the pypi environment, so the
       # artifact has to outlive that wait.

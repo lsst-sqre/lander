@@ -85,8 +85,22 @@ typing = [
 coverage = [
     "coverage[toml]>=5.0.2",
 ]
+build = [
+    # The requirements of [build-system], repeated here so that uv.lock pins
+    # them with hashes. The release build in GitHub Actions (the
+    # test-packaging job) and the packaging tox environment accept only the
+    # versions pinned here. Keep this list the same as build-system.requires.
+    #
+    # uv.lock holds one setuptools version, so the "setuptools<81" that
+    # Lander needs at run time also bounds the setuptools that builds it.
+    "setuptools>=61",
+    "wheel",
+    "setuptools_scm[toml]>=3.4",
+]
 
 [build-system]
+# Keep in sync with the "build" dependency group, which pins these
+# requirements in uv.lock for the release build.
 requires = [
     "setuptools>=61",
     "wheel",
