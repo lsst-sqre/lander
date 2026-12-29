@@ -150,12 +150,14 @@ Dependencies
    check-wheel-contents and twine, which check the built sdist and wheel.
 
 After changing a dependency in ``pyproject.toml``, run ``uv lock`` and commit ``uv.lock``.
-tox and GitHub Actions stop with an error if ``uv.lock`` does not match ``pyproject.toml``.
+GitHub Actions stops with an error if ``uv.lock`` does not match ``pyproject.toml``.
+Locally, ``uv run`` brings ``uv.lock`` up to date first, and that change then has to be committed.
 
 To move the pins to newer releases, run ``make update-deps`` and open a pull request with the result.
 It runs ``uv lock --upgrade``, and ``pre-commit autoupdate`` for the hooks in ``.pre-commit-config.yaml``.
 ``make update`` does the same and then reinstalls the development environment.
-Dependabot is configured from the ``main`` branch and has no entry there that updates ``uv.lock`` on the ``1.0`` branch, so on this branch the pins move only when someone runs ``make update-deps``.
+Dependabot also proposes updates of ``uv.lock`` on this branch, in one weekly pull request, once a release is seven days old.
+It is configured in ``.github/dependabot.yml`` on the ``main`` branch, which holds the entries for the ``1.0`` branch.
 
 Three things are installed outside ``uv.lock``.
 pre-commit installs the tools for its hooks at the versions in ``.pre-commit-config.yaml``, the npm packages are pinned by ``package-lock.json``, and the build requirements (setuptools, setuptools_scm and wheel) are resolved when uv installs Lander into a development or tox environment.
