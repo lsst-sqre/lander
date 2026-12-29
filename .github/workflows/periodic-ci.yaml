@@ -1,6 +1,9 @@
-# This is a separate run of the Python test suite that doesn't cache the tox
-# environment and runs from a schedule.  The purpose is to test compatibility
-# with the latest versions of dependencies.
+# This is a separate run of the Python test suite that runs from a schedule.
+# The purpose is to test compatibility with the latest versions of
+# dependencies. ci.yaml installs the versions pinned in uv.lock, so it can
+# stay green while new releases of the dependencies break lander. The test
+# job here resolves every dependency again at its newest release before it
+# runs tox.
 
 name: Periodic CI
 
@@ -35,6 +38,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ matrix.python }}
+
       - name: Set up node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -46,13 +54,22 @@ jobs:
       - name: Build assets
         run: ./node_modules/.bin/gulp assets
 
-      - name: Run tests in tox
-        uses: lsst-sqre/run-tox@e6a58bead3e6e08ec59381fc12c2287a0a8733fb # v1.4.6
+      # The uv release is the one that uv.lock pins, as in ci.yaml.
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          enable-cache: false
+          version-file: uv.lock
           python-version: ${{ matrix.python }}
-          tox-envs: "lint,typing,py"
-          tox-plugins: tox-uv
-          use-cache: false
+
+      # Unlike ci.yaml, this run does not test the pins in uv.lock: it
+      # resolves every dependency again at its newest release. The updated
+      # uv.lock is used by the next step only and is not committed.
+      - name: Update the locked dependencies
+        run: uv lock --upgrade
+
+      - name: Run tests in tox
+        run: uv run --locked --only-group=tox tox run -e lint,typing,py
 
       - name: Report status
         if: failure()

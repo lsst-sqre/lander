@@ -64,12 +64,22 @@ jobs:
       - name: Build assets
         run: ./node_modules/.bin/gulp assets
 
-      - name: Run tox
-        uses: lsst-sqre/run-tox@e6a58bead3e6e08ec59381fc12c2287a0a8733fb # v1.4.6
+      # Every job installs the uv release that uv.lock pins (uv is in the
+      # "lint" dependency group), not the newest release. A new uv release
+      # reaches these workflows only through an update of uv.lock.
+      # python-version sets UV_PYTHON for the steps that follow, so that uv
+      # runs tox, and tox creates its environments, on the Python version of
+      # this matrix cell.
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version-file: uv.lock
           python-version: ${{ matrix.python-version }}
-          tox-envs: "lint,py,typing"
-          tox-plugins: tox-uv
+
+      # tox and tox-uv are installed from uv.lock, and each tox environment
+      # installs its dependencies from uv.lock.
+      - name: Run tox
+        run: uv run --locked --only-group=tox tox run -e lint,py,typing
 
   demo:
     runs-on: ubuntu-latest
@@ -103,12 +113,14 @@ jobs:
       - name: Build assets
         run: ./node_modules/.bin/gulp assets
 
-      - name: Build demo pages
-        uses: lsst-sqre/run-tox@e6a58bead3e6e08ec59381fc12c2287a0a8733fb # v1.4.6
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version-file: uv.lock
           python-version: ${{ env.PYTHON_VERSION }}
-          tox-envs: "demo"
-          tox-plugins: tox-uv
+
+      - name: Build demo pages
+        run: uv run --locked --only-group=tox tox run -e demo
 
       - name: Upload demo artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
