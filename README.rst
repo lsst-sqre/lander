@@ -137,7 +137,7 @@ Dependencies
 ``tox``
    tox and tox-uv, which run the test, lint and type checking environments.
 ``lint``
-   pre-commit, and uv itself.
+   prek, which runs the hooks in ``.pre-commit-config.yaml``, and uv itself.
    GitHub Actions installs the uv version that ``uv.lock`` pins through this group.
 ``typing``
    mypy.
@@ -153,17 +153,60 @@ After changing a dependency in ``pyproject.toml``, run ``uv lock`` and commit ``
 GitHub Actions stops with an error if ``uv.lock`` does not match ``pyproject.toml``.
 Locally, ``uv run`` brings ``uv.lock`` up to date first, and that change then has to be committed.
 
-To move the pins to newer releases, run ``make update-deps`` and open a pull request with the result.
-It runs ``uv lock --upgrade``, and ``pre-commit autoupdate`` for the hooks in ``.pre-commit-config.yaml``.
-``make update`` does the same and then reinstalls the development environment.
-Dependabot also proposes updates of ``uv.lock`` on this branch, in one weekly pull request, once a release is seven days old.
-It is configured in ``.github/dependabot.yml`` on the ``main`` branch, which holds the entries for the ``1.0`` branch.
-That update covers the dependencies named in ``pyproject.toml``, which include the build tools, the package check tools and uv.
-A package that is only in ``uv.lock`` moves with ``make update-deps`` or with a Dependabot security update, which does not wait seven days.
-
 Three things are installed outside ``uv.lock``.
-pre-commit installs the tools for its hooks at the versions in ``.pre-commit-config.yaml``, the npm packages are pinned by ``package-lock.json``, and the build requirements (setuptools, setuptools_scm and wheel) are resolved when uv installs Lander into a development or tox environment.
+prek installs the tools for the hooks in ``.pre-commit-config.yaml`` (see `Lint hooks`_), the npm packages are pinned by ``package-lock.json``, and the build requirements (setuptools, setuptools_scm and wheel) are resolved when uv installs Lander into a development or tox environment.
 The build of the package for a release is different: it uses the pinned build requirements.
+
+Lint hooks
+----------
+
+prek_ runs the hooks in ``.pre-commit-config.yaml``: Black, isort, Flake8, blacken-docs and a few file checks.
+It reads the same configuration file as pre-commit and comes from the ``lint`` dependency group.
+The ``lint`` tox environment runs every hook on every file (see `Run Python tests and linting`_).
+
+Each hook repository is pinned to a commit, because a tag can be moved::
+
+   rev: <commit SHA>  # frozen: <tag>
+
+The comment names the tag of that commit.
+``make update-deps`` and Dependabot update the commit and the comment together.
+A pinned hook still installs its tool from PyPI, so the pin protects against a moved tag in the hook repository only.
+
+Updating dependencies
+---------------------
+
+To move the pins to newer releases, run ``make update-deps`` and open a pull request with the result.
+``make update`` does the same and then reinstalls the development environment.
+``make update-deps`` updates every package in ``uv.lock`` and every hook in ``.pre-commit-config.yaml`` to the newest release that is at least seven days old:
+
+- For ``uv.lock`` it runs ``uv lock --upgrade --exclude-newer "7 days"`` and then a plain ``uv lock``.
+  The first command records the seven-day cutoff in ``uv.lock``, and with that record the ``--locked`` commands in tox and in GitHub Actions fail.
+  The second command removes the record and keeps the versions.
+- For the hooks it runs ``prek autoupdate --freeze --cooldown-days 7``.
+  ``--freeze`` keeps the hooks pinned to commits; a plain ``prek autoupdate`` replaces the commits with tags.
+  It does not change the versions under ``additional_dependencies`` (the Black that blacken-docs uses).
+
+The packages that we publish ourselves are exempt from the wait, so a new release of them is taken right away.
+They are listed in ``UV_COOLDOWN_EXEMPT`` in the ``Makefile``, which now holds ltd-conveyor.
+To exempt another package, add its name to that variable, with a space between names.
+
+The wait also applies to a release that is already locked.
+A package that is not exempt, and whose locked release is less than seven days old (a security fix that Dependabot just updated, for example), moves back to an older release when ``make update-deps`` runs.
+To take the newer release of one package, run ``uv lock --upgrade-package <name>`` after ``make update-deps``.
+Do not set ``exclude-newer`` in ``pyproject.toml``: it would apply to every uv command, including the ones that Dependabot runs.
+
+Dependabot also proposes updates on this branch.
+It is configured in ``.github/dependabot.yml`` on the ``main`` branch, which holds the entries and the schedule for the ``1.0`` branch, because Dependabot reads that file from the default branch only:
+
+- The ``uv`` updates change ``pyproject.toml`` and ``uv.lock`` together, once a release is seven days old.
+  They cover the dependencies named in ``pyproject.toml``, which include the build tools, the package check tools, prek and uv.
+  A package that is only in ``uv.lock`` moves with ``make update-deps`` or with a Dependabot security update, which does not wait seven days.
+- The ``pre-commit`` updates change the hooks in ``.pre-commit-config.yaml``, also once a release is seven days old: the commit and the tag comment of each hook repository, and the versions under ``additional_dependencies``.
+  The ``lint`` job runs every hook, so it tests the update.
+  There are no security updates for the hooks.
+- The ``github-actions`` updates change the action pins in the workflow.
+
+There is no Dependabot entry for the npm packages on this branch, or for the Pandoc release that the workflow downloads.
 
 Run Python tests and linting
 ----------------------------
@@ -177,7 +220,7 @@ tox-uv installs each tox environment from ``uv.lock`` (it runs ``uv sync --locke
    uv run --only-group=tox tox run -e typing
 
 The ``py`` environment runs pytest on the Python version in ``.python-version``, and an environment such as ``py3.10`` runs it on that version (3.10 to 3.13 are supported).
-``lint`` runs pre-commit (Black, isort and Flake8) and ``typing`` runs mypy.
+``lint`` runs the hooks in ``.pre-commit-config.yaml`` with prek (Black, isort and Flake8) and ``typing`` runs mypy.
 These are the commands that GitHub Actions runs.
 The tests need the built assets (``gulp assets``) and Pandoc.
 
@@ -288,4 +331,5 @@ See `LICENSE <./LICENSE>`_ for details.
 .. _gulp: http://gulpjs.com
 .. _node.js: https://nodejs.org/en/
 .. _uv: https://docs.astral.sh/uv/
+.. _prek: https://prek.j178.dev
 .. _Pandoc: https://pandoc.org
