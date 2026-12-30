@@ -210,6 +210,7 @@ Dependabot also opens a pull request each month that updates the hooks, with rel
 It updates the commit and the tag comment of each hook repository together, and the versions in a hook's ``additional_dependencies``, which ``prek autoupdate`` does not change.
 
 Dependabot's version updates cover ``uv.lock``, the hooks and the actions that the workflows use.
+Each of them proposes a release once it is seven days old.
 They do not cover the npm packages in ``package-lock.json``.
 The updates for the ``1.0`` branch are also configured in ``.github/dependabot.yml`` on ``main``, because Dependabot reads that file from the default branch only.
 

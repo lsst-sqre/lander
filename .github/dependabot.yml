@@ -4,6 +4,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
 
   # The 1.0 maintenance branch has its own copy of the workflows. Dependabot
   # reads this file from the default branch only, so the entry for 1.0 lives
@@ -13,6 +15,8 @@ updates:
     target-branch: "1.0"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
 
   # The "uv" ecosystem updates pyproject.toml and uv.lock together, in one
   # pull request each month. A release is only proposed once it is seven days
