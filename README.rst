@@ -203,6 +203,8 @@ The build tools and uv itself are pinned in ``uv.lock`` too, so they move with t
 The hooks that prek runs are pinned by ``.pre-commit-config.yaml``, not by ``uv.lock``.
 Each hook repository is pinned to a commit, with the tag of that commit in a comment (``rev: <commit>  # frozen: <tag>``).
 ``make update-deps`` keeps that form, because it runs ``prek autoupdate`` with ``--freeze``; a plain ``prek autoupdate`` replaces the commits with tags.
+It also passes the tag patterns in ``PREK_EXCLUDE_TAGS`` in the ``Makefile`` as ``--exclude-tag`` options, so that a hook does not move to a pre-release tag such as ``v4.0.0-alpha.8`` or ``10.0.0b4``.
+Without those options, prek takes a pre-release when it is the newest tag.
 A pinned hook still installs its tool from PyPI or npm, so the pin protects against a moved tag in the hook repository only.
 Dependabot also opens a pull request each month that updates the hooks, with releases that are at least seven days old.
 It updates the commit and the tag comment of each hook repository together, and the versions in a hook's ``additional_dependencies``, which ``prek autoupdate`` does not change.

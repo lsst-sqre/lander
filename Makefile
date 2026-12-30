@@ -27,6 +27,11 @@ update: update-deps init
 # spaces. uv.lock holds no such package at present, so the list is empty.
 UV_COOLDOWN_EXEMPT =
 
+# Tag patterns for pre-releases, such as v4.0.0-alpha.8, 10.0.0b4, 1.0rc1 and
+# 1.0.dev1. "make update-deps" does not move a prek hook to a tag that
+# matches one of these patterns.
+PREK_EXCLUDE_TAGS = '*-{alpha,beta,rc}*' '*[0-9]{a,b,rc}[0-9]*' '*.dev[0-9]*'
+
 # Updates every package in uv.lock and every prek hook to the newest release
 # that is at least seven days old. This is the same wait as the Dependabot
 # cooldown in .github/dependabot.yml. Commit the changes to uv.lock and
@@ -45,9 +50,13 @@ UV_COOLDOWN_EXEMPT =
 # "--freeze" keeps each prek hook pinned to a commit in
 # .pre-commit-config.yaml. Without it, "prek autoupdate" replaces the commits
 # with tags.
+#
+# The "--exclude-tag" options keep the hooks off pre-release tags. Without
+# them, "prek autoupdate" takes a pre-release when it is the newest tag.
 .PHONY: update-deps
 update-deps:
 	uv lock --upgrade --exclude-newer "7 days" \
 	    $(foreach pkg,$(UV_COOLDOWN_EXEMPT),--exclude-newer-package $(pkg)=false)
 	uv lock
-	uv run --only-group=lint prek autoupdate --freeze --cooldown-days 7
+	uv run --only-group=lint prek autoupdate --freeze --cooldown-days 7 \
+	    $(foreach tag,$(PREK_EXCLUDE_TAGS),--exclude-tag $(tag))
