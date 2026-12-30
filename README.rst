@@ -206,7 +206,7 @@ It is configured in ``.github/dependabot.yml`` on the ``main`` branch, which hol
 - The ``pre-commit`` updates change the hooks in ``.pre-commit-config.yaml``, also once a release is seven days old: the commit and the tag comment of each hook repository, and the versions under ``additional_dependencies``.
   The ``lint`` job runs every hook, so it tests the update.
   There are no security updates for the hooks.
-- The ``github-actions`` updates change the action pins in the workflow.
+- The ``github-actions`` updates change the action pins in the workflow, also once a release is seven days old.
 
 There is no Dependabot entry for the npm packages on this branch, or for the Pandoc release that the workflow downloads.
 
