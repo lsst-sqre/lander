@@ -184,6 +184,8 @@ To move the pins to newer releases, run ``make update-deps`` and open a pull req
   The second command removes the record and keeps the versions.
 - For the hooks it runs ``prek autoupdate --freeze --cooldown-days 7``.
   ``--freeze`` keeps the hooks pinned to commits; a plain ``prek autoupdate`` replaces the commits with tags.
+  It also passes the tag patterns in ``PREK_EXCLUDE_TAGS`` in the ``Makefile`` as ``--exclude-tag`` options, so that a hook does not move to a pre-release tag.
+  Without those options, prek takes a pre-release when it is the newest tag, such as ``10.0.0b4`` for isort.
   It does not change the versions under ``additional_dependencies`` (the Black that blacken-docs uses).
 
 The packages that we publish ourselves are exempt from the wait, so a new release of them is taken right away.

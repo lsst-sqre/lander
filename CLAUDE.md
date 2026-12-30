@@ -64,7 +64,7 @@ make test
 
 - Python package managed with setuptools
 - Python dependencies are pinned in `uv.lock`; tox installs its environments from it (tox-uv)
-- The hooks in `.pre-commit-config.yaml` are pinned to commits (`rev: <commit SHA>  # frozen: <tag>`); update them with `make update-deps`, never with a plain `prek autoupdate`, which replaces the commits with tags
+- The hooks in `.pre-commit-config.yaml` are pinned to commits (`rev: <commit SHA>  # frozen: <tag>`); update them with `make update-deps`, never with a plain `prek autoupdate`, which replaces the commits with tags and takes pre-release tags
 - Frontend assets built with Webpack and Gulp
 - Uses pytest for unit testing
 - Integration tests in bash scripts
