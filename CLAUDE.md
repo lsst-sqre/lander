@@ -46,6 +46,8 @@ Update `uv.lock` and the hooks to the newest releases that are at least seven da
 make update-deps
 ```
 
+If that wait blocks a release that is needed, follow "When the wait blocks a release you need" in `README.rst`.
+
 Run end-to-end integration tests:
 
 ```bash

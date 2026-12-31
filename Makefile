@@ -15,6 +15,11 @@ init:
 
 # Packages that we publish ourselves. "make update-deps" takes a new release
 # of these right away, without the seven-day wait.
+#
+# Another package can be exempted for a short time with a
+# "UV_COOLDOWN_EXEMPT += <name>" line below this list, together with a pin in
+# pyproject.toml. README.rst has the steps, under "When the wait blocks a
+# release you need".
 UV_COOLDOWN_EXEMPT = ltd-conveyor
 
 # Tag patterns for pre-releases, such as v4.0.0-alpha.8, 10.0.0b4, 1.0rc1 and
