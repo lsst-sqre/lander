@@ -199,7 +199,8 @@ It is configured in ``.github/dependabot.yml`` on the ``main`` branch, which hol
 
 - The ``uv`` updates change ``pyproject.toml`` and ``uv.lock`` together, once a release is seven days old.
   They cover the dependencies named in ``pyproject.toml``, which include the build tools, the package check tools, prek and uv.
-  A package that is only in ``uv.lock`` moves with ``make update-deps`` or with a Dependabot security update, which does not wait seven days.
+  A package that is only in ``uv.lock`` moves with ``make update-deps``.
+  Dependabot opens security updates against the default branch only, so none reach this branch.
 - The ``pre-commit`` updates change the hooks in ``.pre-commit-config.yaml``, also once a release is seven days old: the commit and the tag comment of each hook repository, and the versions under ``additional_dependencies``.
   The ``lint`` job runs every hook, so it tests the update.
   There are no security updates for the hooks.
