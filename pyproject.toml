@@ -1,10 +1,136 @@
+[project]
+# https://packaging.python.org/en/latest/specifications/declaring-project-metadata/
+#
+# This table was moved from setup.cfg without changing the metadata that is
+# published for the 1.x series: the two author entries give separate Author
+# and Author-email fields, and the home page URL stays in setup.cfg, because
+# this table has no key that writes the Home-page field.
+name = "lander"
+description = "HTML landing page generator for LSST PDF documentation deployed from Git to LSST the Docs."
+authors = [
+    {name = "Association of Universities for Research in Astronomy, Inc. (AURA)"},
+    {email = "sqre-admin@lists.lsst.org"},
+]
+keywords = ["lsst"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Intended Audience :: Developers",
+    "Natural Language :: English",
+    "Operating System :: POSIX",
+]
+requires-python = ">=3.10"
+dependencies = [
+    "Jinja2>=2.10.1",
+    "MarkupSafe",
+    "structlog",
+    "ltd-conveyor",
+    "requests",
+    "pydantic<2.0.0",
+    "click",
+    "pypandoc",
+    "panflute",
+    "pybtex",
+    "pytz",
+    "PyYAML",
+    "aiohttp",
+    "GitPython",
+    "setuptools<81",  # for pkg_resources
+]
+# The version comes from setuptools_scm. The readme is dynamic because the
+# long description is three files put together (see tool.setuptools.dynamic).
+dynamic = ["version", "readme"]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "types-setuptools",
+    "types-requests",
+]
+
+[project.urls]
+"Change log" = "https://github.com/lsst-sqre/lander/blob/master/CHANGELOG.rst"
+"Source code" = "https://github.com/lsst-sqre/lander"
+"Issue tracker" = "https://github.com/lsst-sqre/lander/issues"
+
+[project.scripts]
+lander = "lander.main:main"
+lsstprojectmeta-deparagraph = "lander.lsstprojectmeta.pandoc.filters.deparagraph:main"
+
+[dependency-groups]
+# Development tools. uv.lock pins them, with the package's own dependencies
+# and its dev extra, and tox installs its environments from uv.lock (see
+# tox.ini). The test dependencies are in the dev extra above.
+tox = [
+    "tox",
+    "tox-uv",
+]
+lint = [
+    # prek runs the hooks in .pre-commit-config.yaml.
+    "prek",
+    # The uv release that uv.lock pins here is also the one that the GitHub
+    # Actions workflow installs: setup-uv reads its version from uv.lock.
+    "uv",
+]
+typing = [
+    "mypy",
+]
+coverage = [
+    "coverage[toml]>=5.0.2",
+]
+build = [
+    # The requirements of [build-system], repeated here so that uv.lock pins
+    # them with hashes. The release build in GitHub Actions (the
+    # test-packaging job) and the packaging tox environment accept only the
+    # versions pinned here. Keep this list the same as build-system.requires.
+    #
+    # uv.lock holds one setuptools version, so the "setuptools<81" that
+    # Lander needs at run time also bounds the setuptools that builds it.
+    "setuptools>=61",
+    "wheel",
+    "setuptools_scm[toml]>=3.4",
+]
+packaging = [
+    # Checks on the built sdist and wheel (the test-packaging job in GitHub
+    # Actions and the packaging tox environment), pinned through uv.lock.
+    "check-wheel-contents",
+    "twine",
+]
+
 [build-system]
+# Keep in sync with the "build" dependency group, which pins these
+# requirements in uv.lock for the release build.
 requires = [
-    "setuptools>=42",
+    "setuptools>=61",
     "wheel",
     "setuptools_scm[toml]>=3.4"
 ]
 build-backend = 'setuptools.build_meta'
+
+[tool.setuptools]
+zip-safe = false
+include-package-data = true
+
+[tool.setuptools.dynamic]
+readme = {file = ["README.rst", "CHANGELOG.rst", "LICENSE"], content-type = "text/x-rst"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lander = [
+    "assets/*.svg",
+    "assets/*.css",
+    "assets/*.js",
+    "templates/*",
+]
 
 [tool.setuptools_scm]
 

@@ -10,23 +10,43 @@ Build frontend assets:
 npm run build
 ```
 
+Install the development environment from `uv.lock`:
+
+```bash
+make init
+```
+
 Run tests:
 
 ```bash
-tox run -e py
+uv run --only-group=tox tox run -e py
 ```
 
-Run linting/formatting:
+Run linting/formatting (prek runs the hooks in `.pre-commit-config.yaml`):
 
 ```bash
-tox run -e lint
+uv run --only-group=tox tox run -e lint
 ```
 
 Run type checking:
 
 ```bash
-tox run -e typing
+uv run --only-group=tox tox run -e typing
 ```
+
+Build the sdist and wheel and check them, as the release build in CI does (build the assets with `gulp assets --env=deploy` first):
+
+```bash
+uv run --only-group=tox tox run -e packaging
+```
+
+Update `uv.lock` and the hooks to the newest releases that are at least seven days old:
+
+```bash
+make update-deps
+```
+
+If that wait blocks a release that is needed, follow "When the wait blocks a release you need" in `README.rst`.
 
 Run end-to-end integration tests:
 
@@ -45,6 +65,8 @@ make test
 ## Development Notes
 
 - Python package managed with setuptools
+- Python dependencies are pinned in `uv.lock`; tox installs its environments from it (tox-uv)
+- The hooks in `.pre-commit-config.yaml` are pinned to commits (`rev: <commit SHA>  # frozen: <tag>`); update them with `make update-deps`, never with a plain `prek autoupdate`, which replaces the commits with tags and takes pre-release tags
 - Frontend assets built with Webpack and Gulp
 - Uses pytest for unit testing
 - Integration tests in bash scripts

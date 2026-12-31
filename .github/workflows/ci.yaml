@@ -17,28 +17,34 @@ name: CI
   release:
     types: [published]
 
+# Jobs get a read-only token by default. A job that needs more declares it.
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0 # full history for setuptools_scm
+          persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      # Every job installs the uv release that uv.lock pins (uv is in the
+      # "lint" dependency group), not the newest release. A new uv release
+      # reaches this workflow only through an update of uv.lock.
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: "3.13"
+          version-file: uv.lock
 
-      - name: Python install
-        run: |
-          python -m pip install --upgrade pip
-          pip install tox
-
+      # tox and tox-uv come from the "tox" dependency group in uv.lock, and
+      # tox-uv installs each tox environment from uv.lock as well. uv reads
+      # the Python version that tox runs on from .python-version.
       - name: Run lint and type checking
-        run: tox -e lint,typing
+        run: uv run --locked --only-group=tox tox run -e lint,typing
 
   test:
     runs-on: ubuntu-latest
@@ -48,39 +54,33 @@ jobs:
         python-version: ["3.10", "3.11", "3.12", "3.13"]
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0 # full history for setuptools_scm
+          persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: ${{ matrix.python-version }}
-
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         name: Use Node.js
         with:
           node-version-file: ".nvmrc"
+          package-manager-cache: false
 
       - name: NPM install
-        run: |
-          npm install -g gulp-cli
-          npm install
+        run: npm ci
 
       - name: What pandoc
         run: which pandoc | true
 
-      - name: Python install
-        run: |
-          python -m pip install --upgrade pip
-          pip install .[dev]
-          pip install tox
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version-file: uv.lock
 
       - name: What pandoc
         run: which pandoc | true
 
       - name: Build assets
-        run: gulp assets --env=deploy
+        run: ./node_modules/.bin/gulp assets --env=deploy
 
       - name: Download Pandoc
         run: |
@@ -89,12 +89,26 @@ jobs:
           sudo dpkg -i "${downloadUrl##*/}"
           pandoc --version
 
+      # tox runs on the Python version in .python-version. The environment
+      # name selects the interpreter of the matrix for the tests, which uv
+      # provides, and the environment is installed from uv.lock: lander, its
+      # dependencies and the dev extra.
       - name: Run tests
-        run: tox -e py
+        run: uv run --locked --only-group=tox tox run -e "py${MATRIX_PYTHON}"
+        env:
+          MATRIX_PYTHON: ${{ matrix.python-version }}
 
       - name: What pandoc
         run: which pandoc | true
 
+  # Builds the front-end assets, then the sdist and wheel, stores the
+  # distribution as an artifact and checks it. This runs on every CI run, not
+  # just releases, so a packaging problem shows up on the pull request. On a
+  # release, the artifact stored here is what the pypi job uploads: the
+  # release is not built a second time. The build runs npm packages and the
+  # project's build backend, so this job holds only a read-only token, and it
+  # restores no caches, so the distribution is always built from freshly
+  # downloaded packages.
   test-packaging:
     name: Test packaging
     runs-on: ubuntu-latest
@@ -102,28 +116,97 @@ jobs:
     needs: [lint, test]
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0 # full history for setuptools_scm
+          persist-credentials: false
 
       - name: Set up node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
 
       - name: NPM install
-        run: |
-          npm install -g gulp-cli
-          npm install
+        run: npm ci
 
+      # Build the assets as they are released (--env=deploy), since this is
+      # the build that a release uploads.
       - name: Build assets
-        run: gulp assets
+        run: ./node_modules/.bin/gulp assets --env=deploy
 
-      - name: Build and publish
-        uses: lsst-sqre/build-and-publish-to-pypi@v3
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          upload: false
+          enable-cache: false
+          version-file: uv.lock
 
+      # The build tools (setuptools, setuptools_scm, wheel and what they
+      # depend on) are pinned with hashes in uv.lock through the "build"
+      # dependency group. This step writes those pins to a constraints file,
+      # and the build below fails if it needs a package that is not pinned
+      # there or whose hash differs.
+      - name: Write the build constraints
+        run: >
+          uv export --locked --only-group=build --format=requirements-txt
+          --output-file="${RUNNER_TEMP}/build-constraints.txt"
+
+      # With SOURCE_DATE_EPOCH, the files in the wheel carry the date of the
+      # commit and not the time of the build, so two builds of one commit
+      # with the same build tools and the same web assets give an identical
+      # wheel. setuptools does not apply it to the sdist.
+      - name: Build the distribution
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)"
+          export SOURCE_DATE_EPOCH
+          uv build --no-sources --require-hashes \
+            --build-constraints="${RUNNER_TEMP}/build-constraints.txt"
+
+      # The web assets are built by gulp rather than committed, so confirm
+      # that they are in the wheel a release publishes.
+      - name: Check that the wheel includes the web assets
+        run: |
+          unzip -Z1 dist/*.whl > "${RUNNER_TEMP}/wheel-files.txt"
+          for asset in \
+            assets/app.bundle.js \
+            assets/app.css \
+            assets/lsst_underline_logo.svg \
+            templates/icons.svg
+          do
+            if ! grep -qx "lander/${asset}" "${RUNNER_TEMP}/wheel-files.txt"; then
+              echo "::error::lander/${asset} is missing from the wheel"
+              exit 1
+            fi
+          done
+
+      # The pypi job waits for approval of the pypi environment, so the
+      # artifact has to outlive that wait.
+      - name: Store the distribution
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+      # The remaining checks run tools that the build does not need, so they
+      # come after the distribution is stored and cannot change the files
+      # that get published. A failed check still fails this job, which the
+      # pypi job needs. The tools are pinned through uv.lock.
+      - name: Check the contents of the wheel
+        run: uv run --locked --only-group=packaging check-wheel-contents dist/*.whl
+
+      - name: Check the package metadata and README
+        run: uv run --locked --only-group=packaging twine check --strict dist/*
+
+  # Uploads the distribution built by the test-packaging job. This job checks
+  # out nothing and runs no project code: it only downloads the artifact and
+  # publishes it. It is the only job that runs in the pypi environment.
+  #
+  # This job requires set up:
+  # 1. A trusted publisher for lander on PyPI that names this workflow file
+  #    (ci.yaml) and the "pypi" environment.
+  # 2. A "pypi" environment in the repository with a required reviewer.
   pypi:
     name: Upload release to PyPI
     runs-on: ubuntu-latest
@@ -133,26 +216,15 @@ jobs:
       name: pypi
       url: https://pypi.org/p/lander
     permissions:
-      id-token: write
+      id-token: write # trusted publishing
     if: github.event_name == 'release' && github.event.action == 'published'
 
     steps:
-      - uses: actions/checkout@v5
+      - name: Download the distribution
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          fetch-depth: 0 # full history for setuptools_scm
+          name: dist
+          path: dist
 
-      - uses: actions/setup-node@v5
-        name: Use Node.js
-        with:
-          node-version-file: ".nvmrc"
-
-      - name: NPM install
-        run: |
-          npm install -g gulp-cli
-          npm install
-
-      - name: Build assets
-        run: gulp assets --env=deploy
-
-      - name: Build and publish
-        uses: lsst-sqre/build-and-publish-to-pypi@v3
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
