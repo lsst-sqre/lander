@@ -25,6 +25,11 @@ update: update-deps init
 # Packages that we publish ourselves. "make update-deps" takes a new release
 # of these right away, without the seven-day wait. Separate the names with
 # spaces. uv.lock holds no such package at present, so the list is empty.
+#
+# Any other package can be exempted for a short time with a
+# "UV_COOLDOWN_EXEMPT += <name>" line below the list, together with a pin in
+# pyproject.toml. "When the wait blocks a release you need" in README.rst
+# describes the steps.
 UV_COOLDOWN_EXEMPT =
 
 # Tag patterns for pre-releases, such as v4.0.0-alpha.8, 10.0.0b4, 1.0rc1 and
@@ -45,7 +50,10 @@ PREK_EXCLUDE_TAGS = '*-{alpha,beta,rc}*' '*[0-9]{a,b,rc}[0-9]*' '*.dev[0-9]*'
 # A package in uv.lock that is not in UV_COOLDOWN_EXEMPT, and whose locked
 # release is less than seven days old, moves back to an older release. To
 # take a newer release of one package, run "uv lock --upgrade-package <name>"
-# after this target.
+# after this target. If pyproject.toml requires a release of such a package
+# that is less than seven days old, the first "uv lock" stops with "No
+# solution found". The comment above UV_COOLDOWN_EXEMPT names the way to keep
+# a release in both cases.
 #
 # "--freeze" keeps each prek hook pinned to a commit in
 # .pre-commit-config.yaml. Without it, "prek autoupdate" replaces the commits

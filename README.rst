@@ -185,14 +185,11 @@ To update the pins, run ``make update-deps`` and commit the result.
 It moves every package in ``uv.lock``, and every hook in ``.pre-commit-config.yaml``, to the newest release that is at least seven days old.
 ``make update`` does the same and then runs ``make init``.
 
-The seven-day wait is the same as the Dependabot cooldown, and two things follow from it:
-
-- A package whose locked release is less than seven days old moves back to an older release when ``make update-deps`` runs.
-  This can undo a security update that Dependabot has just made.
-  To take a newer release of one package, run ``uv lock --upgrade-package <name>`` after ``make update-deps``.
-- A package that Rubin publishes does not need the wait.
-  Add its name to ``UV_COOLDOWN_EXEMPT`` in the ``Makefile``, and ``make update-deps`` takes a new release of it right away.
-  The list is empty, because ``uv.lock`` holds no such package at present.
+The seven-day wait is the same as the Dependabot cooldown.
+A package that Rubin publishes does not need the wait.
+Add its name to ``UV_COOLDOWN_EXEMPT`` in the ``Makefile``, and ``make update-deps`` takes a new release of it right away.
+The list is empty, because ``uv.lock`` holds no such package at present.
+For a release of any other package that is less than seven days old, see `When the wait blocks a release you need`_.
 
 Dependabot also opens a pull request each month that updates ``uv.lock``, with releases that are at least seven days old.
 That update covers the dependencies named in ``pyproject.toml``, which include the build tools, the package check tools and uv.
@@ -215,6 +212,41 @@ They do not cover the npm packages in ``package-lock.json``.
 The updates for the ``1.0`` branch are also configured in ``.github/dependabot.yml`` on ``main``, because Dependabot reads that file from the default branch only.
 
 The "Periodic CI" workflow does not use the pins: it resolves the newest release of every dependency before it runs tox, and builds the package with the newest build tools, to show when a new release breaks Lander.
+
+When the wait blocks a release you need
+---------------------------------------
+
+``make update-deps`` cannot take a release that is less than seven days old, unless the package is in ``UV_COOLDOWN_EXEMPT``.
+You see that in two ways:
+
+- ``pyproject.toml`` requires such a release, because you or a Dependabot security update raised a requirement.
+  ``make update-deps`` stops with "No solution found" until the release is seven days old.
+- ``uv.lock`` holds such a release and ``pyproject.toml`` does not require it, for example after a Dependabot security update of a package that only ``uv.lock`` names.
+  ``make update-deps`` moves the package back to an older release.
+  Running ``uv lock --upgrade-package <name>`` after ``make update-deps`` takes the newest release of that one package again, but only until the next ``make update-deps``.
+
+To keep the release, exempt the package for now and pin it, in one commit:
+
+1. In the ``Makefile``, add a line below ``UV_COOLDOWN_EXEMPT =``, with a comment::
+
+      # Temporary: example-package 1.2.3 (released 2027-01-05).
+      # Remove with its constraint in pyproject.toml after 2027-01-12:
+      # https://github.com/lsst-sqre/lander/issues/<number>
+      UV_COOLDOWN_EXEMPT += example-package
+
+2. In ``pyproject.toml``, add a ``[tool.uv]`` table with a constraint (the file has no ``[tool.uv]`` table yet)::
+
+      [tool.uv]
+      # Temporary: see UV_COOLDOWN_EXEMPT in the Makefile.
+      constraint-dependencies = ["example-package==1.2.3"]
+
+   The pin is needed.
+   An exempt package gets its newest release with no wait, so without the pin a later ``make update-deps`` could take a release that is newer than the one you checked.
+   The constraint applies to ``uv.lock`` only; it is not part of the metadata of the published package.
+
+3. Open an issue to remove both, and link it in the ``Makefile`` comment.
+
+When the release is seven days old, delete the ``+=`` line and the constraint, and run ``make update-deps``.
 
 Build and check the package
 ---------------------------
