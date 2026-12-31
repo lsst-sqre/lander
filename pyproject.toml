@@ -36,21 +36,55 @@ dependencies = [
 ]
 dynamic = ["version"]
 
-[project.optional-dependencies]
-dev = [
-    # Testing
+[dependency-groups]
+# Development dependencies are dependency groups, pinned in uv.lock, and not
+# extras, so they are not part of the published package's metadata. tox
+# installs the groups an environment needs from uv.lock (see tox.ini).
+coverage = [
+    "coverage[toml]>=5.0.2",
+]
+test = [
+    {include-group = "coverage"},
     "pytest",
     "pytest-asyncio",
-    "coverage[toml]",
     "beautifulsoup4",
+]
+typing = [
+    "mypy",
     "types-bleach",
     "types-setuptools",
     "types-PyYAML",
-    "coverage[toml]",
-    "mypy",
-    # Documentation
-    "documenteer[guide]",
-    "scriv"
+    {include-group = "test"},  # the tests are type checked too
+]
+lint = [
+    "prek",
+    # The uv release that uv.lock pins here is also the one that the GitHub
+    # Actions workflows install: setup-uv reads its version from uv.lock.
+    "uv",
+]
+tox = [
+    "tox",
+    "tox-uv",
+]
+build = [
+    # The requirements of [build-system], repeated here so that uv.lock pins
+    # them with hashes. The release build in GitHub Actions (the
+    # test-packaging job) and the packaging tox environment accept only the
+    # versions pinned here. Keep this list the same as build-system.requires.
+    "setuptools>=61",
+    "wheel",
+    "setuptools_scm[toml]>=6.2",
+]
+packaging = [
+    # Checks on the built sdist and wheel (the packaging tox environment and
+    # the packaging jobs in GitHub Actions), pinned through uv.lock.
+    "check-wheel-contents",
+    "twine",
+]
+dev = [
+    {include-group = "test"},
+    {include-group = "typing"},
+    "scriv",
 ]
 
 [project.urls]
@@ -69,6 +103,8 @@ lander = "lander.cli:app"
 lander-deparagraph = "lander.ext.parser.pandoc.filters.deparagraph:main"
 
 [build-system]
+# Keep in sync with the "build" dependency group, which pins these
+# requirements in uv.lock for the release build.
 requires = [
     "setuptools>=61",
     "wheel",

@@ -1,6 +1,9 @@
-# This is a separate run of the Python test suite that doesn't cache the tox
-# environment and runs from a schedule.  The purpose is to test compatibility
-# with the latest versions of dependencies.
+# This is a separate run of the Python test suite that runs from a schedule.
+# The purpose is to test compatibility with the latest versions of
+# dependencies. ci.yaml installs the versions pinned in uv.lock, so it can
+# stay green while new releases of the dependencies break lander. The test
+# job here resolves every dependency again at its newest release before it
+# runs tox.
 
 name: Periodic CI
 
@@ -15,6 +18,10 @@ env:
     - cron: "0 12 * * 1"
   workflow_dispatch: {}
 
+# Jobs get a read-only token by default. A job that needs more declares it.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -27,32 +34,46 @@ jobs:
           - "3.12"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ matrix.python }}
 
       - name: Set up node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
 
       - name: NPM install
-        run: |
-          npm install -g gulp-cli
-          npm install
+        run: npm ci
 
       - name: Build assets
-        run: gulp assets
+        run: ./node_modules/.bin/gulp assets
+
+      # The uv release is the one that uv.lock pins, as in ci.yaml.
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+          version-file: uv.lock
+          python-version: ${{ matrix.python }}
+
+      # Unlike ci.yaml, this run does not test the pins in uv.lock: it
+      # resolves every dependency again at its newest release. The updated
+      # uv.lock is used by the next step only and is not committed.
+      - name: Update the locked dependencies
+        run: uv lock --upgrade
 
       - name: Run tests in tox
-        uses: lsst-sqre/run-tox@v1
-        with:
-          python-version: ${{ matrix.python }}
-          tox-envs: "lint,typing,py"
-          tox-plugins: tox-uv
-          use-cache: false
+        run: uv run --locked --only-group=tox tox run -e lint,typing,py
 
       - name: Report status
         if: failure()
-        uses: ravsamhq/notify-slack-action@v2
+        uses: ravsamhq/notify-slack-action@be814b201e233b2dc673608aa46e5447c8ab13f2 # 2.5.0
         with:
           status: ${{ job.status }}
           notify_when: "failure"
@@ -66,32 +87,55 @@ jobs:
     needs: [test]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # full history for setuptools_scm
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Set up node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
 
       - name: NPM install
-        run: |
-          npm install -g gulp-cli
-          npm install
+        run: npm ci
 
       - name: Build assets
-        run: gulp assets
+        run: ./node_modules/.bin/gulp assets
 
-      - name: Build and publish
-        uses: lsst-sqre/build-and-publish-to-pypi@v2
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          enable-cache: false
+          version-file: uv.lock
           python-version: ${{ env.PYTHON_VERSION }}
-          upload: false
+
+      # This is the build of the test-packaging job of ci.yaml, except that it
+      # uses the newest releases of the build tools and not the versions
+      # pinned in uv.lock. It gives early notice when a new setuptools or
+      # setuptools_scm release breaks the build, which anyone who builds from
+      # the sdist would run into as well.
+      - name: Build the distribution
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)"
+          export SOURCE_DATE_EPOCH
+          uv build --no-sources
+
+      # The same checks as in the test-packaging job of ci.yaml.
+      - name: Check the contents of the wheel
+        run: uv run --locked --only-group=packaging check-wheel-contents dist/*.whl
+
+      - name: Check the package metadata and README
+        run: uv run --locked --only-group=packaging twine check --strict dist/*
 
       - name: Report status
         if: failure()
-        uses: ravsamhq/notify-slack-action@v2
+        uses: ravsamhq/notify-slack-action@be814b201e233b2dc673608aa46e5447c8ab13f2 # 2.5.0
         with:
           status: ${{ job.status }}
           notify_when: "failure"

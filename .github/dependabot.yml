@@ -4,8 +4,77 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
 
-  - package-ecosystem: "pip"
+  # The 1.0 maintenance branch has its own copy of the workflows. Dependabot
+  # reads this file from the default branch only, so the entry for 1.0 lives
+  # here.
+  - package-ecosystem: "github-actions"
     directory: "/"
+    target-branch: "1.0"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
+
+  # The "uv" ecosystem updates pyproject.toml and uv.lock together, in one
+  # pull request each month. A release is only proposed once it is seven days
+  # old. These updates cover the dependencies that pyproject.toml names, which
+  # include the build tools, the packaging checks and uv. A package that is
+  # only in uv.lock changes with a security update or with
+  # "make update-deps". A requirement in pyproject.toml changes only when it
+  # does not allow the new release ("increase-if-necessary").
+  - package-ecosystem: "uv"
+    directory: "/"
+    versioning-strategy: "increase-if-necessary"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    groups:
+      uv:
+        patterns:
+          - "*"
+
+  # The same for pyproject.toml and uv.lock on the 1.0 maintenance branch.
+  - package-ecosystem: "uv"
+    directory: "/"
+    target-branch: "1.0"
+    versioning-strategy: "increase-if-necessary"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    groups:
+      uv:
+        patterns:
+          - "*"
+
+  # The "pre-commit" ecosystem updates the hooks in .pre-commit-config.yaml,
+  # which prek runs. It updates the "rev" of each hook repository and the
+  # versions in "additional_dependencies", which "prek autoupdate" leaves
+  # alone.
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    groups:
+      pre-commit:
+        patterns:
+          - "*"
+
+  # The same for .pre-commit-config.yaml on the 1.0 maintenance branch.
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    target-branch: "1.0"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    groups:
+      pre-commit:
+        patterns:
+          - "*"
